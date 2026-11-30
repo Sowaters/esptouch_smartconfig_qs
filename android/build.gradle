@@ -1,0 +1,24 @@
+group 'dev.qs.esptouchsmartconfigqs.esptouch_smartconfig_qs'
+version '1.1.1'
+
+// AGP 由宿主工程提供（已在 AGP 9.1.0 / Gradle 9.3.1 下验证）。
+// 官方 Esptouch Android v2 源码随包内嵌（com.espressif.iot.esptouch.*），无需外部依赖。
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'dev.qs.esptouchsmartconfigqs.esptouch_smartconfig_qs'
+    compileSdk 37
+
+    defaultConfig {
+        minSdkVersion 21
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lintOptions {
+        disable 'InvalidPackage'
+    }
+}
