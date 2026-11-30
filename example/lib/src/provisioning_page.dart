@@ -4,19 +4,15 @@ import 'package:esptouch_smartconfig_qs/esptouch_smartconfig_qs.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import 'result_list.dart';
-
-/// 演示 esptouch_smartconfig_qs 完整配网流程的页面。
+/// 简洁版 ESP-TOUCH 配网页面。
 ///
-/// 流程：请求定位权限 → 读取当前 Wi-Fi → 配置设备数量/广播 → 启动配网 → 展示结果。
+/// SSID / BSSID → 密码、设备数量、广播或组播 → 确认开始 → 结果列表。
 class ProvisioningPage extends StatefulWidget {
   const ProvisioningPage({super.key});
 
   @override
   State<ProvisioningPage> createState() => _ProvisioningPageState();
 }
-
-enum _ProvisionStatus { idle, running, done, error }
 
 class _ProvisioningPageState extends State<ProvisioningPage> {
   final _passwordController = TextEditingController();
@@ -27,10 +23,10 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
 
   String? _ssid;
   String? _bssid;
-  String? _deviceIp;
   bool _isBroad = true;
+  bool _obscurePassword = true;
   bool _readingWifi = false;
-  _ProvisionStatus _status = _ProvisionStatus.idle;
+  bool _running = false;
   String? _message;
 
   @override
@@ -47,14 +43,11 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
     super.dispose();
   }
 
-  /// 请求定位权限并读取当前连接的 Wi-Fi 信息。
   Future<void> _loadWifiInfo() async {
     setState(() => _readingWifi = true);
-
     try {
       final status = await Permission.location.request();
       if (!mounted) return;
-
       if (!status.isGranted) {
         setState(() {
           _readingWifi = false;
@@ -65,18 +58,15 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
 
       final wifi = await EsptouchSmartconfig.wifiData();
       if (!mounted) return;
-
       setState(() {
         _ssid = wifi?['wifiName'];
         _bssid = wifi?['bssid'];
-        _deviceIp = wifi?['ip'];
         _readingWifi = false;
-        _message = (_ssid == null || _ssid!.isEmpty)
-            ? '未读取到 Wi-Fi，请确认手机已连接到 2.4 GHz 网络。'
-            : null;
+        if (_ssid == null || _ssid!.isEmpty) {
+          _message = '未读取到 Wi-Fi，请确认手机已连接到 2.4 GHz 网络。';
+        }
       });
     } catch (e) {
-      // 平台通道缺失（如 widget test）、插件未注册等异常都在这里兜底。
       if (!mounted) return;
       setState(() {
         _readingWifi = false;
@@ -87,34 +77,30 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
 
   void _startProvisioning() {
     final ssid = _ssid;
-    final bssid = _bssid;
     if (ssid == null || ssid.isEmpty) {
-      setState(() => _message = '请先读取到有效的 Wi-Fi SSID。');
+      _showMessage('请先读取到有效的 Wi-Fi SSID。');
       return;
     }
-
     final deviceCount = int.tryParse(_deviceCountController.text) ?? 1;
     if (deviceCount < 1) {
-      setState(() => _message = '设备数量必须大于 0。');
+      _showMessage('设备数量必须大于 0。');
       return;
     }
 
     _resultSubscription?.cancel();
     _results.clear();
-
     setState(() {
-      _status = _ProvisionStatus.running;
-      _message = '正在广播配网信息，请让设备进入配网模式…';
+      _running = true;
+      _message = null;
     });
 
     final stream = EsptouchSmartconfig.run(
       ssid: ssid,
-      bssid: bssid ?? '',
+      bssid: _bssid ?? '',
       password: _passwordController.text,
       deviceCount: '$deviceCount',
       isBroad: _isBroad,
     );
-
     _resultSubscription = stream.listen(
       (result) {
         if (!mounted) return;
@@ -123,19 +109,17 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
       onError: (Object error) {
         if (!mounted) return;
         setState(() {
-          _status = _ProvisionStatus.error;
+          _running = false;
           _message = '配网失败：$error';
         });
       },
       onDone: () {
         if (!mounted) return;
         setState(() {
-          if (_status == _ProvisionStatus.running) {
-            _status = _ProvisionStatus.done;
-            _message = _results.isEmpty
-                ? '配网结束，未发现设备。'
-                : '配网结束，共发现 ${_results.length} 台设备。';
-          }
+          _running = false;
+          _message = _results.isEmpty
+              ? '配网结束，未发现设备。'
+              : '配网结束，共发现 ${_results.length} 台设备。';
         });
       },
       cancelOnError: false,
@@ -145,161 +129,154 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
   void _stopProvisioning() {
     _resultSubscription?.cancel();
     _resultSubscription = null;
-    if (!mounted) return;
     setState(() {
-      _status = _ProvisionStatus.done;
+      _running = false;
       _message = '已手动停止配网。';
     });
   }
 
+  void _showMessage(String message) {
+    setState(() => _message = message);
+  }
+
+  void _showHelp() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('使用说明'),
+        content: const Text(
+          '1. 手机连接到 2.4 GHz 的 Wi-Fi。\n'
+          '2. 填入该 Wi-Fi 的密码。\n'
+          '3. 让 ESP 设备进入配网模式。\n'
+          '4. 点击「确认」开始配网。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('知道了'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isRunning = _status == _ProvisionStatus.running;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ESP-TOUCH 配网演示'),
-        backgroundColor: theme.colorScheme.inversePrimary,
+        title: const Text('EspTouch'),
+        backgroundColor: theme.colorScheme.primary,
+        foregroundColor: Colors.white,
         actions: [
           IconButton(
-            tooltip: '重新读取 Wi-Fi',
-            icon: const Icon(Icons.refresh),
-            onPressed: isRunning ? null : _loadWifiInfo,
+            tooltip: '使用说明',
+            icon: const Icon(Icons.info_outline),
+            onPressed: _showHelp,
           ),
         ],
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _WifiInfoCard(
-                ssid: _ssid,
-                bssid: _bssid,
-                ip: _deviceIp,
-                loading: _readingWifi,
-                onRefresh: _loadWifiInfo,
-              ),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('配网参数', style: theme.textTheme.titleMedium),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _passwordController,
-                        obscureText: true,
-                        enabled: !isRunning,
-                        decoration: const InputDecoration(
-                          labelText: 'Wi-Fi 密码',
-                          hintText: '目标 AP 的密码，开放网络可留空',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.password_outlined),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _WifiLine(label: 'SSID', value: _ssid, loading: _readingWifi),
+                    const SizedBox(height: 4),
+                    _WifiLine(label: 'BSSID', value: _bssid, loading: _readingWifi),
+                    const SizedBox(height: 20),
+                    TextField(
+                      controller: _passwordController,
+                      obscureText: _obscurePassword,
+                      enabled: !_running,
+                      decoration: InputDecoration(
+                        labelText: '密码',
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          tooltip: _obscurePassword ? '显示密码' : '隐藏密码',
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_off
+                                : Icons.visibility,
+                          ),
+                          onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      TextField(
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: 160,
+                      child: TextField(
                         controller: _deviceCountController,
-                        enabled: !isRunning,
+                        enabled: !_running,
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
-                          labelText: '期望设备数量',
+                          labelText: '设备数量',
                           border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.numbers),
                         ),
                       ),
-                      SwitchListTile(
-                        title: const Text('使用广播包（isBroad）'),
-                        subtitle: const Text('关闭则使用组播，部分路由器兼容性不同'),
-                        value: _isBroad,
-                        onChanged: isRunning
-                            ? null
-                            : (value) => setState(() => _isBroad = value),
+                    ),
+                    const SizedBox(height: 8),
+                    RadioGroup<bool>(
+                      groupValue: _isBroad,
+                      onChanged: (value) {
+                        if (_running) return;
+                        setState(() => _isBroad = value ?? true);
+                      },
+                      child: const Row(
+                        children: [
+                          Radio<bool>(value: true),
+                          Text('广播'),
+                          SizedBox(width: 16),
+                          Radio<bool>(value: false),
+                          Text('组播'),
+                        ],
+                      ),
+                    ),
+                    if (_message != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _message!,
+                        style: TextStyle(color: theme.colorScheme.primary),
                       ),
                     ],
-                  ),
+                    if (_results.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      const Text('已发现设备'),
+                      const SizedBox(height: 8),
+                      for (final result in _results)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            '${result.bssid}  ·  ${result.ip}',
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                    ],
+                  ],
                 ),
               ),
-              const SizedBox(height: 16),
-              _StatusBanner(status: _status, message: _message),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: isRunning ? null : _startProvisioning,
-                icon: const Icon(Icons.wifi),
-                label: const Text('开始配网'),
-              ),
-              if (isRunning) ...[
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _stopProvisioning,
-                  icon: const Icon(Icons.stop_circle_outlined),
-                  label: const Text('停止'),
-                ),
-              ],
-              const SizedBox(height: 16),
-              ResultList(results: _results),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _WifiInfoCard extends StatelessWidget {
-  const _WifiInfoCard({
-    required this.ssid,
-    required this.bssid,
-    required this.ip,
-    required this.loading,
-    required this.onRefresh,
-  });
-
-  final String? ssid;
-  final String? bssid;
-  final String? ip;
-  final bool loading;
-  final VoidCallback onRefresh;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.wifi, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
-                Text('当前 Wi-Fi', style: theme.textTheme.titleMedium),
-                const Spacer(),
-                if (loading)
-                  const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                else
-                  IconButton(
-                    tooltip: '刷新',
-                    icon: const Icon(Icons.refresh, size: 20),
-                    onPressed: onRefresh,
-                  ),
-              ],
             ),
-            const SizedBox(height: 8),
-            _InfoRow(label: 'SSID (wifiName)', value: ssid),
-            _InfoRow(label: 'BSSID', value: bssid),
-            _InfoRow(label: '本机 IP', value: ip),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _running ? _stopProvisioning : _startProvisioning,
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  child: Text(_running ? '停止' : '确认'),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -307,56 +284,29 @@ class _WifiInfoCard extends StatelessWidget {
   }
 }
 
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.label, required this.value});
+class _WifiLine extends StatelessWidget {
+  const _WifiLine({
+    required this.label,
+    required this.value,
+    required this.loading,
+  });
 
   final String label;
   final String? value;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final theme = Theme.of(context);
+    return RichText(
+      text: TextSpan(
+        style: TextStyle(fontSize: 16, color: theme.textTheme.bodyLarge?.color),
         children: [
-          SizedBox(width: 110, child: Text('$label:', style: const TextStyle(color: Colors.grey))),
-          Expanded(child: Text(value ?? '—')),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusBanner extends StatelessWidget {
-  const _StatusBanner({required this.status, required this.message});
-
-  final _ProvisionStatus status;
-  final String? message;
-
-  @override
-  Widget build(BuildContext context) {
-    if (message == null) return const SizedBox.shrink();
-
-    final (color, icon) = switch (status) {
-      _ProvisionStatus.running => (Colors.blue, Icons.hourglass_top),
-      _ProvisionStatus.error => (Colors.red, Icons.error_outline),
-      _ProvisionStatus.done => (Colors.green, Icons.check_circle_outline),
-      _ProvisionStatus.idle => (Colors.grey, Icons.info_outline),
-    };
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 8),
-          Expanded(child: Text(message!, style: TextStyle(color: color))),
+          TextSpan(
+            text: '$label: ',
+            style: TextStyle(color: theme.colorScheme.primary),
+          ),
+          TextSpan(text: loading ? '读取中…' : (value ?? '—')),
         ],
       ),
     );

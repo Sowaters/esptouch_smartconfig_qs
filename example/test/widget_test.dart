@@ -34,16 +34,17 @@ void main() {
 
   setUp(mockChannels);
 
-  testWidgets('renders provisioning page', (tester) async {
+  testWidgets('renders simple provisioning page', (tester) async {
     await tester.pumpWidget(const ExampleApp());
-    // 页面含 CircularProgressIndicator（读取 Wi-Fi 时），有限次 pump 即可，
-    // 不能用 pumpAndSettle（无限动画永不收敛）。
+    // 页面含异步读取，有限次 pump 即可；不能用 pumpAndSettle。
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('ESP-TOUCH 配网演示'), findsOneWidget);
-    expect(find.text('开始配网'), findsOneWidget);
-    expect(find.text('当前 Wi-Fi'), findsOneWidget);
-    expect(find.text('配网参数'), findsOneWidget);
+    expect(find.text('EspTouch'), findsOneWidget);
+    expect(find.text('密码'), findsOneWidget);
+    expect(find.text('设备数量'), findsOneWidget);
+    expect(find.text('广播'), findsOneWidget);
+    expect(find.text('组播'), findsOneWidget);
+    expect(find.text('确认'), findsOneWidget);
   });
 }
