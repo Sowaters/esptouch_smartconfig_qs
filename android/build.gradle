@@ -7,7 +7,9 @@ apply plugin: 'com.android.library'
 
 android {
     namespace 'dev.qs.esptouchsmartconfigqs.esptouch_smartconfig_qs'
-    compileSdk 37
+    // 宿主工程（Flutter 3.47 / AGP 9.1.0）的 compileSdk 为 36。
+    // 插件未使用 37 的 API，过高的 compileSdk 会让宿主的 AAR metadata 校验失败。
+    compileSdk 36
 
     defaultConfig {
         minSdkVersion 21
