@@ -1,0 +1,28 @@
+PODS:
+  - esptouch_smartconfig_qs (1.1.1):
+    - Flutter
+  - Flutter (1.0.0)
+  - permission_handler_apple (9.4.8):
+    - Flutter
+
+DEPENDENCIES:
+  - esptouch_smartconfig_qs (from `.symlinks/plugins/esptouch_smartconfig_qs/ios`)
+  - Flutter (from `Flutter`)
+  - permission_handler_apple (from `.symlinks/plugins/permission_handler_apple/ios`)
+
+EXTERNAL SOURCES:
+  esptouch_smartconfig_qs:
+    :path: ".symlinks/plugins/esptouch_smartconfig_qs/ios"
+  Flutter:
+    :path: Flutter
+  permission_handler_apple:
+    :path: ".symlinks/plugins/permission_handler_apple/ios"
+
+SPEC CHECKSUMS:
+  esptouch_smartconfig_qs: 57ac33618b69bdbd93246773bd234630db393d14
+  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
+  permission_handler_apple: 92d754bbaa7361d436db2d6c3c1c2a0fdcec462e
+
+PODFILE CHECKSUM: 3ba3a73b1b12adcf321a227a745625fe0888cc82
+
+COCOAPODS: 1.16.2

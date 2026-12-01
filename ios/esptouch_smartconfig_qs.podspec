@@ -14,8 +14,9 @@ and iOS, exposing Wi-Fi information and provisioning results through streams.
   s.license          = { :file => '../LICENSE' }
   s.author           = { 'Sowaters' => 'Sowaters@users.noreply.github.com' }
   s.source           = { :path => '.' }
-  s.source_files = 'Classes/**/*'
-  s.public_header_files = 'Classes/**/*.h'
+  # Swift Package Manager 与 CocoaPods 共用同一套源码（Sources/esptouch_smartconfig_qs）。
+  s.source_files = 'esptouch_smartconfig_qs/Sources/esptouch_smartconfig_qs/**/*.{h,m}'
+  s.public_header_files = 'esptouch_smartconfig_qs/Sources/esptouch_smartconfig_qs/include/**/*.h'
   s.dependency 'Flutter'
   s.platform = :ios, '12.0'
 

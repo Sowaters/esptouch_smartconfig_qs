@@ -14,8 +14,9 @@ topics:
   - iot
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
-  flutter: ">=3.0.0"
+  # Swift Package Manager 的 FlutterFramework 本地包要求 Flutter 3.41+。
+  sdk: ^3.11.0
+  flutter: ">=3.41.0"
 
 dependencies:
   flutter:
