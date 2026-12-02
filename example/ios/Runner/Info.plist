@@ -29,6 +29,12 @@
 	<!-- ESP-TOUCH 配网：读取 Wi-Fi SSID/BSSID 与发送广播所需 -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Used to read Wi-Fi information for device provisioning.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Used to send provisioning packets to ESP devices on the local network.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_esptouch._udp</string>
+	</array>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Used to read Wi-Fi information for device provisioning.</string>
 	<key>UIApplicationSceneManifest</key>
