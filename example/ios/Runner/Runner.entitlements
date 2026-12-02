@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- iOS 14+ 读取 SSID/BSSID 必需：Access WiFi Information entitlement，
+	     且需配合定位权限（Info.plist 已配置、运行时已请求）。 -->
+	<key>com.apple.developer.network.wifi.info</key>
+	<true/>
+</dict>
+</plist>

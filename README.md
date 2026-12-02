@@ -49,6 +49,21 @@ Add location usage descriptions to `ios/Runner/Info.plist` (required because SSI
 
 Note that iOS 14+ requires the multicast entitlement and location permission for the app to obtain Wi-Fi SSID/BSSID and send the SmartConfig packets.
 
+**Important — Access WiFi Information entitlement (iOS 14+):**
+Without it, `CNCopyCurrentNetworkInfo` returns empty SSID/BSSID. Add the **Access WiFi Information** capability in Xcode (*Signing & Capabilities* → *+ Capability*), or create `ios/Runner/Runner.entitlements` with:
+
+```xml
+<key>com.apple.developer.network.wifi.info</key>
+<true/>
+```
+
+and reference it in your Runner target's build settings (`CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;`). Both conditions must hold for real SSID/BSSID to be returned:
+
+1. The app has the Access WiFi Information entitlement.
+2. The user has granted location permission at runtime (the example app requests it before calling `wifiData()`).
+
+Otherwise `wifiData()` returns `wifiName`/`bssid` as empty strings (the local IP is still readable).
+
 ## Usage
 
 ```dart
