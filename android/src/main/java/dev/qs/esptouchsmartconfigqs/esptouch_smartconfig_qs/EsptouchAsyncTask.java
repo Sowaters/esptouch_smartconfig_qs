@@ -41,7 +41,7 @@ import com.espressif.iot.esptouch.util.ByteUtil;
 import com.espressif.iot.esptouch.util.TouchNetUtil;
 
 public class EsptouchAsyncTask extends AsyncTask<String, IEsptouchResult, List<IEsptouchResult>> {
-private static final String TAG = "EspTouchAsyncTask";
+private static final String TAG = "esptouch_smartconfig_qs";
     private final Object mLock = new Object();
     private Context context;
     private IEsptouchTask mEsptouchTask;
@@ -52,6 +52,7 @@ private static final String TAG = "EspTouchAsyncTask";
     }
 
     void cancelEsptouch() {
+        Log.d(TAG, "task cancel requested");
         cancel(true);
         if (mEsptouchTask != null) {
             mEsptouchTask.interrupt();
@@ -60,7 +61,7 @@ private static final String TAG = "EspTouchAsyncTask";
 
     @Override
     protected void onPreExecute() {
-
+        Log.d(TAG, "task starting");
     }
 
     @Override
@@ -73,7 +74,11 @@ private static final String TAG = "EspTouchAsyncTask";
             String apPassword = params[2];
             String deviceCountData = params[3];
             String broadcastData = params[4];
-            Log.d(TAG, String.format("Received stream configuration arguments: SSID: %s, BBSID: %s, Password: %s, $s, $s", apSsid, apBssid, apPassword,deviceCountData,broadcastData));
+            Log.d(TAG, String.format(
+                    "task params: ssid=%s, bssid=%s, passwordLength=%d, deviceCount=%s, broadcast=%s",
+                    apSsid, apBssid,
+                    apPassword == null ? 0 : apPassword.length(),
+                    deviceCountData, broadcastData));
             if (broadcastData.equals("YES")) broadcast = true;
 
             taskResultCount = deviceCountData.length() == 0 ? -1 : Integer.parseInt(deviceCountData);
@@ -82,48 +87,34 @@ private static final String TAG = "EspTouchAsyncTask";
             IEsptouchListener listener = new IEsptouchListener() {
                 @Override
                 public void onEsptouchResultAdded(IEsptouchResult result) {
+                    Log.d(TAG, "esptouch result added: " + result);
                     publishProgress(result);
                 }
             };
             mEsptouchTask.setEsptouchListener(listener);
         }
-        return mEsptouchTask.executeForResults(taskResultCount);
+        List<IEsptouchResult> results = mEsptouchTask.executeForResults(taskResultCount);
+        Log.d(TAG, "executeForResults done, count=" + (results == null ? -1 : results.size()));
+        return results;
     }
     @Override
     protected void onProgressUpdate(IEsptouchResult... values){
         IEsptouchResult result = values[0];
-        Log.d(TAG, "value" + values.length);
-        Log.d(TAG, result.toString());
         Map<String, String> sink = new HashMap<>();
         sink.put("bssid", result.getBssid());
         sink.put("ip", result.getInetAddress().getHostAddress());
+        Log.d(TAG, "notify flutter: bssid=" + sink.get("bssid") + ", ip=" + sink.get("ip"));
         eventSink.success(sink);
     }
 
 
     @Override
     protected void onPostExecute(List<IEsptouchResult> result) {
+        Log.d(TAG, "onPostExecute: " + (result == null ? "null (no results)" : result.size() + " result(s)"));
         if (result != null) {
+            Log.d(TAG, "end of event stream");
             eventSink.endOfStream();
             return;
         }
-
-        Log.d(TAG, "End value" + result.size());
-        Log.d(TAG, "End data : " + result.get(result.size()-1).toString());
-        IEsptouchResult firstResult = result.get(result.size()-1);
-        if (firstResult.isCancelled()) {
-            eventSink.endOfStream();
-            return;
-        }
-        if (!firstResult.isSuc()){
-            eventSink.endOfStream();
-            return;
-        }
-
-        Map<String, String> sink = new HashMap<>();
-        sink.put("bssid", result.get(result.size()-1).getBssid());
-        sink.put("ip", result.get(result.size()-1).getInetAddress().getHostAddress());
-        eventSink.success(sink);
-        eventSink.endOfStream();
     }
 }

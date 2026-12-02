@@ -89,6 +89,7 @@ FlutterEventSink _eventSink;
     NSString *bssid = result.bssid;
     NSString *ip = [ESP_NetUtil descriptionInetAddr4ByData:result.ipAddrData];
     NSDictionary *resultDictionary = @{@"bssid": bssid, @"ip": ip};
+    NSLog(@"[esptouch_smartconfig_qs] device found: bssid=%@, ip=%@", bssid, ip);
     dispatch_async(dispatch_get_current_queue(), ^{
         _eventSink(resultDictionary);
     });
@@ -115,16 +116,23 @@ FlutterEventSink _eventSink;
      [self._esptouchTask setEsptouchDelegate:self];
      [self._esptouchTask setPackageBroadcast:self.isBroad];
      [self._condition unlock];
+    NSLog(@"[esptouch_smartconfig_qs] task start: ssid=%@, bssid=%@, passwordLength=%lu, deviceCount=%ld, broadcast=%@",
+          self.ssid, self.bssid,
+          (unsigned long)self.password.length,
+          (long)self.deviceCount,
+          self.isBroad ? @"YES" : @"NO");
     dispatch_queue_t queue = dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0);
     dispatch_async(queue, ^{
         NSArray *results = [self._esptouchTask executeForResults:self.deviceCount];
-        NSLog(@"executeForResult() result is: %@", results);
+        NSLog(@"[esptouch_smartconfig_qs] executeForResults done, count=%lu",
+              (unsigned long)results.count);
         if(_eventSink)
             _eventSink(FlutterEndOfEventStream);
     });
 }
 
 - (void)cancel {
+    NSLog(@"[esptouch_smartconfig_qs] task cancel requested");
     [self._condition lock];
     if (self._esptouchTask != nil) {
         [self._esptouchTask interrupt];
@@ -147,6 +155,9 @@ FlutterEventSink _eventSink;
     NSString *deviceCount = args[@"deviceCount"];
     NSString *broadcast = args[@"isBroad"];
 
+    NSLog(@"[esptouch_smartconfig_qs] event listen: ssid=%@, bssid=%@, passwordLength=%lu, deviceCount=%@, broadcast=%@",
+          ssid, bssid, (unsigned long)password.length, deviceCount, broadcast);
+
     EspTouchSmartConfig *smartConfig = [[EspTouchSmartConfig alloc]
         initWithSSID:ssid
               andBSSID:bssid
@@ -162,6 +173,7 @@ FlutterEventSink _eventSink;
 }
 
 - (FlutterError *)onCancelWithArguments:(id)arguments {
+    NSLog(@"[esptouch_smartconfig_qs] event cancel");
     if (self.smartConfig != nil) {
         [self.smartConfig cancel];
         // need or not?

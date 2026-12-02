@@ -43,7 +43,7 @@ import com.espressif.iot.esptouch.util.ByteUtil;
 import com.espressif.iot.esptouch.util.TouchNetUtil;
 
 public class FlutterEventChannelHandler implements EventChannel.StreamHandler {
-    private static final String TAG = "EsptouchPlugin";
+    private static final String TAG = "esptouch_smartconfig_qs";
     private static final String CHANNEL_NAME= "esptouch_smartconfig_qs/result";
 
     private final Context context;
@@ -61,7 +61,6 @@ public class FlutterEventChannelHandler implements EventChannel.StreamHandler {
     @Override
     @SuppressWarnings("unchecked")
     public void onListen(Object o, EventChannel.EventSink eventSink) {
-        Log.d(TAG, "Event Listener is triggered");
         Map<String, Object> map = (Map<String, Object>) o;
         String ssid = (String) map.get("ssid");
         String bssid = (String) map.get("bssid");
@@ -69,7 +68,11 @@ public class FlutterEventChannelHandler implements EventChannel.StreamHandler {
         String deviceCount = (String) map.get("deviceCount");
         String broadcast = (String) map.get("isBroad");
 
-        Log.d(TAG, String.format("Received stream configuration arguments: SSID: %s, BBSID: %s, Password: %s", ssid, bssid, password));
+        Log.d(TAG, String.format(
+                "event listen: ssid=%s, bssid=%s, passwordLength=%d, deviceCount=%s, broadcast=%s",
+                ssid, bssid,
+                password == null ? 0 : password.length(),
+                deviceCount, broadcast));
         this.eventSink = new MainThreadEventSink(eventSink);
         esptouchAsyncTask = new EsptouchAsyncTask(context, this.eventSink);
         esptouchAsyncTask.execute(ssid, bssid, password, deviceCount, broadcast);
@@ -77,7 +80,7 @@ public class FlutterEventChannelHandler implements EventChannel.StreamHandler {
 
     @Override
     public void onCancel(Object o) {
-        Log.d(TAG, "Cancelling stream with configuration arguments" + o);
+        Log.d(TAG, "event cancel, stopping esptouch task");
         esptouchAsyncTask.cancelEsptouch();
     }
 }

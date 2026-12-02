@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:esptouch_smartconfig_qs/src/esp_touch_result.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// ESP-TOUCH SmartConfig 配网插件。
@@ -14,11 +15,27 @@ class EsptouchSmartconfig {
   static const EventChannel _eventChannel =
       EventChannel('esptouch_smartconfig_qs/result');
 
+  /// 是否输出调试日志（仅 debug 构建生效）。
+  ///
+  /// 排查配网问题时开启；发布到生产环境建议关闭。
+  static bool debugLog = true;
+
+  static void _log(String message) {
+    if (debugLog && kDebugMode) {
+      debugPrint('[esptouch_smartconfig_qs] $message');
+    }
+  }
+
   /// 读取当前连接 Wi-Fi 的信息。
   ///
   /// 返回 map 包含 `wifiName`（SSID）、`bssid`、`ip` 等键，值可能为 `null`。
   static Future<Map<String, String?>?> wifiData() async {
-    return _methodChannel.invokeMapMethod<String, String>('getWifiData');
+    _log('wifiData() -> getWifiData');
+    final result = await _methodChannel.invokeMapMethod<String, String>(
+      'getWifiData',
+    );
+    _log('wifiData() <= $result');
+    return result;
   }
 
   /// 启动配网，返回设备上线结果流。
@@ -32,6 +49,9 @@ class EsptouchSmartconfig {
     String deviceCount = '1',
     bool isBroad = true,
   }) {
+    _log('run() start: ssid=$ssid, bssid=$bssid, '
+        'passwordLength=${password.length}, deviceCount=$deviceCount, '
+        'isBroad=$isBroad');
     return _eventChannel
         .receiveBroadcastStream(<String, Object?>{
           'ssid': ssid,
@@ -40,6 +60,16 @@ class EsptouchSmartconfig {
           'deviceCount': deviceCount,
           'isBroad': isBroad ? 'YES' : 'NO',
         })
-        .map((event) => ESPTouchResult.fromMap(event as Map<dynamic, dynamic>));
+        .map((event) {
+          final result =
+              ESPTouchResult.fromMap(event as Map<dynamic, dynamic>);
+          _log('device found: bssid=${result.bssid}, ip=${result.ip}');
+          return result;
+        })
+        .handleError((Object error) {
+          _log('stream error: $error');
+          // 重新抛出，保持调用方 onError 行为不变。
+          throw error;
+        });
   }
 }
