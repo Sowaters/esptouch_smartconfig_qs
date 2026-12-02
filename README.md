@@ -53,7 +53,7 @@ Note that iOS 14+ requires the multicast entitlement and location permission for
 Without it, `CNCopyCurrentNetworkInfo` returns empty SSID/BSSID. Add the **Access WiFi Information** capability in Xcode (*Signing & Capabilities* → *+ Capability*), or create `ios/Runner/Runner.entitlements` with:
 
 ```xml
-<key>com.apple.developer.network.wifi.info</key>
+<key>com.apple.developer.networking.wifi-info</key>
 <true/>
 ```
 
