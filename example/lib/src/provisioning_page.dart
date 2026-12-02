@@ -54,6 +54,7 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
     setState(() => _readingWifi = true);
     try {
       final status = await Permission.location.request();
+      debugPrint('[esptouch_demo] location permission => $status');
       if (!mounted) return;
       if (!status.isGranted) {
         setState(() {
@@ -64,6 +65,7 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
       }
 
       final wifi = await EsptouchSmartconfig.wifiData();
+      debugPrint('[esptouch_demo] wifiData => $wifi');
       if (!mounted) return;
       setState(() {
         _ssidController.text = wifi?['wifiName'] ?? '';

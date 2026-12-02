@@ -26,7 +26,10 @@
 // <--- get wifi
 - (void)handleMethodCall:(FlutterMethodCall*)call result:(FlutterResult)result {
   if ([@"getWifiData" isEqualToString:call.method]) {
-    result([self getWifiData]);
+    NSDictionary* wifiData = [self getWifiData];
+    NSLog(@"[esptouch_smartconfig_qs] getWifiData => %@ (interfaces: %@)",
+          wifiData, CNCopySupportedInterfaces());
+    result(wifiData);
   } else {
     result(FlutterMethodNotImplemented);
   }
