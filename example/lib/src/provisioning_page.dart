@@ -16,19 +16,17 @@ class ProvisioningPage extends StatefulWidget {
 
 /// 当前构建标记，每次排查问题构建时手动递增，用于肉眼确认手机上
 /// 安装的是最新包。
-const String _buildTag = 'build 20261202-1';
+const String _buildTag = 'build 20261202-2';
 
 class _ProvisioningPageState extends State<ProvisioningPage> {
   final _passwordController = TextEditingController();
   final _deviceCountController = TextEditingController(text: '1');
-  final _manualSsidController = TextEditingController();
-  final _manualBssidController = TextEditingController();
+  final _ssidController = TextEditingController();
+  final _bssidController = TextEditingController();
 
   StreamSubscription<ESPTouchResult>? _resultSubscription;
   final Set<ESPTouchResult> _results = <ESPTouchResult>{};
 
-  String? _ssid;
-  String? _bssid;
   String? _ip;
   bool _isBroad = true;
   bool _obscurePassword = true;
@@ -47,8 +45,8 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
     _resultSubscription?.cancel();
     _passwordController.dispose();
     _deviceCountController.dispose();
-    _manualSsidController.dispose();
-    _manualBssidController.dispose();
+    _ssidController.dispose();
+    _bssidController.dispose();
     super.dispose();
   }
 
@@ -68,13 +66,13 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
       final wifi = await EsptouchSmartconfig.wifiData();
       if (!mounted) return;
       setState(() {
-        _ssid = wifi?['wifiName'];
-        _bssid = wifi?['bssid'];
+        _ssidController.text = wifi?['wifiName'] ?? '';
+        _bssidController.text = wifi?['bssid'] ?? '';
         _ip = wifi?['ip'];
         _readingWifi = false;
-        if (_ssid == null || _ssid!.isEmpty) {
+        if (_ssidController.text.isEmpty) {
           _message = '未读取到 Wi-Fi，请确认手机已连接到 2.4 GHz 网络，'
-              '或在下方手动输入 SSID。';
+              '或手动输入 SSID。';
         }
       });
     } catch (e) {
@@ -87,15 +85,12 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
   }
 
   void _startProvisioning() {
-    final ssid = (_ssid?.isNotEmpty ?? false)
-        ? _ssid!
-        : _manualSsidController.text.trim();
+    final ssid = _ssidController.text.trim();
     if (ssid.isEmpty) {
       _showMessage('请先读取或手动输入有效的 Wi-Fi SSID。');
       return;
     }
-    final autoBssid = _bssid?.isNotEmpty ?? false;
-    final bssid = autoBssid ? _bssid! : _manualBssidController.text.trim();
+    final bssid = _bssidController.text.trim();
     final deviceCount = int.tryParse(_deviceCountController.text) ?? 1;
     if (deviceCount < 1) {
       _showMessage('设备数量必须大于 0。');
@@ -201,41 +196,38 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _WifiLine(label: 'SSID', value: _ssid, loading: _readingWifi),
+                    TextField(
+                      controller: _ssidController,
+                      enabled: !_running && !_readingWifi,
+                      decoration: const InputDecoration(
+                        labelText: 'SSID',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _bssidController,
+                      enabled: !_running,
+                      decoration: const InputDecoration(
+                        labelText: 'BSSID',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
                     const SizedBox(height: 4),
-                    _WifiLine(label: 'BSSID', value: _bssid, loading: _readingWifi),
-                    const SizedBox(height: 4),
-                    _WifiLine(label: 'IP', value: _ip, loading: _readingWifi),
-                    if (!_readingWifi &&
-                        (_ssid == null || _ssid!.isEmpty)) ...[
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _manualSsidController,
-                        enabled: !_running,
-                        decoration: const InputDecoration(
-                          labelText: 'SSID（手动输入）',
-                          border: OutlineInputBorder(),
+                    if (!_readingWifi)
+                      _WifiLine(label: 'IP', value: _ip, loading: false),
+                    if (!_readingWifi && _ssidController.text.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          '未自动读取到 SSID：请确认已连接 Wi-Fi 并授予定位权限，'
+                          'iOS 还需要 Access WiFi Information capability。',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.hintColor,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _manualBssidController,
-                        enabled: !_running,
-                        decoration: const InputDecoration(
-                          labelText: 'BSSID（可选）',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'iOS 需要付费开发者账号的 Access WiFi Information '
-                        'capability 才能自动读取，免费账号请手动输入。',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: theme.hintColor,
-                        ),
-                      ),
-                    ],
                     const SizedBox(height: 20),
                     TextField(
                       controller: _passwordController,
