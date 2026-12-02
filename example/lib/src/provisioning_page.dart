@@ -59,7 +59,9 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
       if (!status.isGranted) {
         setState(() {
           _readingWifi = false;
-          _message = '需要定位权限才能读取 Wi-Fi 信息（Android 6+ / iOS）。';
+          _message = status.isPermanentlyDenied
+              ? '定位权限被永久拒绝，请到系统设置中手动开启。'
+              : '需要定位权限才能读取 Wi-Fi 信息（Android 6+ / iOS）。';
         });
         return;
       }
@@ -287,6 +289,14 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
                         _message!,
                         style: TextStyle(color: theme.colorScheme.primary),
                       ),
+                      if (_message!.contains('永久拒绝')) ...[
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: openAppSettings,
+                          icon: const Icon(Icons.settings, size: 18),
+                          label: const Text('打开系统设置'),
+                        ),
+                      ],
                     ],
                     if (_results.isNotEmpty) ...[
                       const SizedBox(height: 16),
