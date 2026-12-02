@@ -14,6 +14,10 @@ class ProvisioningPage extends StatefulWidget {
   State<ProvisioningPage> createState() => _ProvisioningPageState();
 }
 
+/// 当前构建标记，每次排查问题构建时手动递增，用于肉眼确认手机上
+/// 安装的是最新包。
+const String _buildTag = 'build 20261202-1';
+
 class _ProvisioningPageState extends State<ProvisioningPage> {
   final _passwordController = TextEditingController();
   final _deviceCountController = TextEditingController(text: '1');
@@ -25,6 +29,7 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
 
   String? _ssid;
   String? _bssid;
+  String? _ip;
   bool _isBroad = true;
   bool _obscurePassword = true;
   bool _readingWifi = false;
@@ -65,6 +70,7 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
       setState(() {
         _ssid = wifi?['wifiName'];
         _bssid = wifi?['bssid'];
+        _ip = wifi?['ip'];
         _readingWifi = false;
         if (_ssid == null || _ssid!.isEmpty) {
           _message = '未读取到 Wi-Fi，请确认手机已连接到 2.4 GHz 网络，'
@@ -198,6 +204,8 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
                     _WifiLine(label: 'SSID', value: _ssid, loading: _readingWifi),
                     const SizedBox(height: 4),
                     _WifiLine(label: 'BSSID', value: _bssid, loading: _readingWifi),
+                    const SizedBox(height: 4),
+                    _WifiLine(label: 'IP', value: _ip, loading: _readingWifi),
                     if (!_readingWifi &&
                         (_ssid == null || _ssid!.isEmpty)) ...[
                       const SizedBox(height: 12),
@@ -299,6 +307,16 @@ class _ProvisioningPageState extends State<ProvisioningPage> {
                           ),
                         ),
                     ],
+                    const SizedBox(height: 16),
+                    Center(
+                      child: Text(
+                        _buildTag,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: theme.hintColor,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
